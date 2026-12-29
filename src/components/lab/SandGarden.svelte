@@ -2,10 +2,20 @@
 	import { onMount } from 'svelte';
 	import { prefersReducedMotion } from 'svelte/motion';
 	import { type Lang, useTranslations } from '../../i18n';
-	import { type Brush, brushes, garden, height, swatch, width } from './sand-garden';
+	import { type Brush, garden, height, swatch, width } from './sand-garden';
 	let { locale, autoplay = false }: { locale: Lang; autoplay?: boolean } = $props();
 	const t = $derived(useTranslations(locale));
-	const tools = Object.keys(brushes) as Brush[];
+	const groups = {
+		nature: ['sand', 'water', 'rock', 'plant', 'wood', 'snow', 'ice', 'cloud', 'steam', 'erase'],
+		workshop: ['fire', 'lava', 'oil', 'glass', 'metal', 'spark', 'powder', 'acid', 'salt', 'erase'],
+	} as const satisfies Record<string, readonly Brush[]>;
+	let group = $state<keyof typeof groups>('nature');
+	const selected = { nature: 'sand', workshop: 'fire' } as Record<keyof typeof groups, Brush>;
+	function choose(next: keyof typeof groups) {
+		selected[group] = tool;
+		group = next;
+		tool = selected[next];
+	}
 	const icons = {
 		sand: 'M2 18h20l-4-5h-3l-3-4-4 5H6zM8 7h2V5H8zm7 2h2V7h-2z',
 		water: 'M12 2C10 6 5 11 5 15a7 7 0 0 0 14 0c0-4-5-9-7-13',
@@ -16,6 +26,18 @@
 		lava: 'M1 20l6-12h10l6 12h-6l-3-8-2 5-2-4-3 7zM9 6L6 2h4l1 4zm4 0 2-4h4l-4 4z',
 		ice: 'M12 1l10 6v10l-10 6-10-6V7zm0 3L5 8l7 4 7-4zm-1 10-7-4v6l7 4z',
 		oil: 'M5 7h13l3 4v10H3V10zM6 3h6v3H6zm7 8-3 5a3 3 0 0 0 6 0z',
+		snow: 'M11 1h2v5l3-3 1 2-4 4v2h2l4-4 2 1-3 3h5v2h-5l3 3-2 1-4-4h-2v2l4 4-1 2-3-3v5h-2v-5l-3 3-1-2 4-4v-2H9l-4 4-2-1 3-3H1v-2h5L3 8l2-1 4 4h2V9L7 5l1-2 3 3z',
+		salt: 'M2 17l6-7 6 7-6 5zm10-8 5-7 5 7-5 6zm3 10 3-3 3 3-3 3z',
+		acid: 'M8 2h8v2h-1v5l7 11-1 2H3l-1-2L9 9V4H8zm3 2v6l-2 4h6l-2-4V4zm-3 12v2h2v-2zm5 2v2h2v-2z',
+		glass: 'M3 2h18v20H3zm2 2v16h14V4zm2 6 5-5 1 1-5 5zm0 6 10-10 1 1L8 17z',
+		powder:
+			'M3 14a8 8 0 1 0 16 0 8 8 0 1 0-16 0M11 7V4h5l2-3 2 1-3 4h-3v2zM6 14h2q0-3 3-3V9q-5 0-5 5',
+		spark: 'M13 1 4 14h7l-1 9 10-14h-7l2-8z',
+		metal: 'M2 8l6-5h14v13l-6 5H2zm2 3v8h10v-8zm12 0v7l4-3V8zM5 8h9l4-3H9z',
+		cloud:
+			'M6 16a5 5 0 1 1 1-10 6 6 0 0 1 11 2 4 4 0 0 1 0 8zM6 18h2l-2 4H4zm6 0h2l-2 4h-2zm6 0h2l-2 4h-2z',
+		steam:
+			'M6 22C-3 14 13 11 5 3c13 8-3 12 1 19zm6 0C3 14 19 10 11 1c13 9-3 13 1 21zm6 0c-9-8 7-11-1-19 13 8-3 12 1 19z',
 		erase: 'M2 14 14 2l8 8-11 11H9zm4-1 5 5 4-4-5-5z',
 	};
 	const actions = {
@@ -134,9 +156,7 @@
 			columns = nextWidth;
 			canvas.width = columns;
 			canvas.height = rows;
-			// Leave the waterline above the palette without limiting where painting works.
-			const inset = autoplay ? 0 : Math.max(0, Math.ceil((w < 615 ? 230 : 174) / scale) - 34);
-			world = garden(undefined, rows, columns, inset);
+			world = garden(undefined, rows, columns);
 			if (saved) world.restore(saved);
 			point = undefined;
 			const image = ctx.createImageData(columns, rows);
@@ -216,10 +236,36 @@
 					stroke="currentColor"
 					stroke-width="2"
 					stroke-linecap="round"
-					aria-hidden="true"><path d={isCollapsed ? 'M5 15l7-7 7 7' : 'M5 9l7 7 7-7'} /></svg
+					aria-hidden="true"
+					><path d={isCollapsed ? 'M4 6h16M4 12h16M4 18h16' : 'M5 15l7-7 7 7'} /></svg
 				>
 			</button>
 			{#if !isCollapsed}
+				<div class="groups">
+					{#each ['nature', 'workshop'] as key (key)}
+						{@const id = key as keyof typeof groups}
+						<button type="button" aria-pressed={group === id} onclick={() => choose(id)}
+							>{t(`lab.garden.${id}`)}</button
+						>
+					{/each}
+				</div>
+				<div class="palette" role="group" aria-label={t('lab.garden.tools')}>
+					{#each groups[group] as name (name)}
+						<button type="button" aria-pressed={tool === name} onclick={() => (tool = name)}>
+							<svg
+								aria-hidden="true"
+								width="22"
+								height="22"
+								viewBox="0 0 24 24"
+								style:color={name === 'erase' ? 'var(--muted)' : swatch(name)}
+								fill="currentColor"
+								fill-rule="evenodd"><path d={icons[name]} /></svg
+							>
+							{t(`lab.garden.${name}`)}
+						</button>
+					{/each}
+				</div>
+				<div class="tip" aria-live="polite">{t(`lab.garden.tip.${tool}`)}</div>
 				<div class="bar">
 					<div class="sizes" role="group" aria-label={t('lab.garden.size')}>
 						{#each [1, 2, 4, 7] as r (r)}
@@ -256,22 +302,6 @@
 							</button>
 						{/each}
 					</div>
-				</div>
-				<div class="palette" role="group" aria-label={t('lab.garden.tools')}>
-					{#each tools as name (name)}
-						<button type="button" aria-pressed={tool === name} onclick={() => (tool = name)}>
-							<svg
-								aria-hidden="true"
-								width="22"
-								height="22"
-								viewBox="0 0 24 24"
-								style:color={name === 'erase' ? 'var(--muted)' : swatch(name)}
-								fill="currentColor"
-								fill-rule="evenodd"><path d={icons[name]} /></svg
-							>
-							{t(`lab.garden.${name}`)}
-						</button>
-					{/each}
 				</div>
 			{/if}
 		</div>
@@ -313,11 +343,13 @@
 	}
 	.dock {
 		position: fixed;
-		bottom: max(14px, env(safe-area-inset-bottom));
-		left: 50%;
-		transform: translateX(-50%);
+		top: var(--garden-top, max(14px, env(safe-area-inset-top)));
+		right: max(14px, env(safe-area-inset-right));
+		max-height: calc(100dvh - var(--garden-top, 14px) - 12px);
+		overflow-y: auto;
+		overscroll-behavior: contain;
 		z-index: 3;
-		width: min(652px, calc(100vw - 24px));
+		width: min(var(--garden-width, 340px), calc(100vw - 28px));
 		border-radius: 22px;
 		padding: 8px;
 		container-type: inline-size;
@@ -333,30 +365,27 @@
 	.toggle {
 		width: 36px;
 		position: absolute;
-		left: 50%;
+		right: 8px;
 		top: 8px;
-		transform: translateX(-50%);
 	}
 	.collapsed .toggle {
 		position: static;
-		transform: none;
 	}
 	.dock .bar {
-		margin: 0 0 5px;
+		margin: 0;
+		border-top: 1px solid var(--border);
+		padding-top: 6px;
 	}
-	@container (max-width:480px) {
-		.dock .bar button {
-			width: 8.8cqw;
-		}
-		.dock:not(.collapsed) .toggle {
-			left: 39.5%;
-			width: 8.8cqw;
-		}
-	}
-	@container (min-width:481px) {
-		.dock:not(.collapsed) .toggle {
-			left: 41%;
-		}
+	.tip {
+		font-size: 12px;
+		color: var(--muted);
+		line-height: 1.35;
+		text-align: center;
+		text-wrap: balance;
+		min-height: 36px;
+		display: grid;
+		align-content: center;
+		margin: 1px 3px 5px;
 	}
 	.garden {
 		user-select: none;
@@ -410,13 +439,23 @@
 		border-radius: 50%;
 		background: currentColor;
 	}
+	.groups {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 3px;
+		margin: 0 42px 6px 0;
+	}
+	.groups button {
+		font-size: 13px;
+		font-weight: 600;
+	}
 	.palette {
 		display: grid;
-		grid-template-columns: repeat(10, 1fr);
+		grid-template-columns: repeat(5, 1fr);
 		gap: 3px;
 	}
 	.palette button {
-		height: 64px;
+		height: 54px;
 		font-weight: 500;
 		font-size: 12px;
 	}
@@ -434,12 +473,9 @@
 	button:focus-visible {
 		outline: 2px solid var(--fg);
 	}
-	@container (max-width:570px) {
-		.palette {
-			grid-template-columns: repeat(5, 1fr);
-		}
+	@container (max-width:290px) {
 		.palette button {
-			height: 56px;
+			font-size: 11px;
 		}
 	}
 </style>

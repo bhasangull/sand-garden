@@ -1,26 +1,76 @@
 export const width = 240,
 	height = 150;
 
-const [air, sand, water, rock, plant, wood, fire, lava, ice, steam, flower, oil] = Array.from(
-	{ length: 12 },
-	(_, i) => i,
-);
-export const brushes = { sand, water, rock, plant, wood, fire, lava, ice, oil, erase: air };
+const materials = {
+	air: '000000',
+	sand: 'edba72',
+	water: '409ad4',
+	rock: '756984',
+	plant: '79c76f',
+	wood: 'ac715d',
+	fire: 'ff763d',
+	lava: 'fa4934',
+	ice: 'a4eafb',
+	steam: 'cec6df',
+	flower: 'ff90ac',
+	oil: '9970ba',
+	snow: 'e7f4ff',
+	salt: 'efdace',
+	acid: 'b3e95c',
+	glass: '68d8c1',
+	powder: 'a79c93',
+	spark: 'ffe05b',
+	metal: '91a9cd',
+	cloud: 'adbcda',
+};
+const {
+	air,
+	sand,
+	water,
+	rock,
+	plant,
+	wood,
+	fire,
+	lava,
+	ice,
+	steam,
+	flower,
+	oil,
+	snow,
+	salt,
+	acid,
+	glass,
+	powder,
+	spark,
+	metal,
+	cloud,
+} = Object.fromEntries(Object.keys(materials).map((key, i) => [key, i])) as Record<
+	keyof typeof materials,
+	number
+>;
+export const brushes = {
+	sand,
+	water,
+	rock,
+	plant,
+	wood,
+	fire,
+	lava,
+	ice,
+	oil,
+	snow,
+	salt,
+	acid,
+	glass,
+	powder,
+	spark,
+	metal,
+	cloud,
+	steam,
+	erase: air,
+};
 export type Brush = keyof typeof brushes;
-const colors = [
-	'000000',
-	'edba72',
-	'409ad4',
-	'655974',
-	'79c76f',
-	'925a4b',
-	'ff763d',
-	'fa4934',
-	'a4eafb',
-	'cec6df',
-	'ff90ac',
-	'9970ba',
-];
+const colors = Object.values(materials);
 export const swatch = (name: Brush) => '#' + colors[brushes[name]];
 const rgb = (s: string) => Number.parseInt(s, 16);
 const shade = (c: number, n: number) => {
@@ -60,6 +110,14 @@ export function garden(seed = 415, rows = height, columns = width, groundInset =
 			for (let dx = -r; dx <= r; dx++) {
 				if (dx * dx + dy * dy > r * r || !isInside(x + dx, y + dy)) continue;
 				const i = index(x + dx, y + dy);
+				if (m === spark && cells[i] === metal) {
+					put(i, metal, 30);
+					continue;
+				}
+				if ((m === spark || m === fire) && cells[i] === powder) {
+					put(i, powder, 1);
+					continue;
+				}
 				if (
 					m &&
 					!canReplace &&
@@ -69,7 +127,12 @@ export function garden(seed = 415, rows = height, columns = width, groundInset =
 					!(m === plant && cells[i] === water)
 				)
 					continue;
-				put(i, m, m === fire ? 20 + random() * 30 : m === plant ? 8 : 0);
+				let duration = m === fire ? 20 + random() * 30 : 0;
+				if (m === plant) duration = 8;
+				if (m === steam) duration = 35 + random() * 35;
+				if (m === acid) duration = 5;
+				if (m === spark) duration = 12 + random() * 14;
+				put(i, m, duration);
 			}
 	}
 	function branch(x: number, y: number, length: number, angle: number, depth: number) {
@@ -125,11 +188,77 @@ export function garden(seed = 415, rows = height, columns = width, groundInset =
 				put(index(x, y), sand);
 		}
 	}
+	// Ignited grains trigger neighbours on the next tick instead of recursing through a pile.
+	function burst(i: number, x: number) {
+		const y = Math.floor(i / columns);
+		put(i, fire, 28);
+		for (let dy = -5; dy <= 5; dy++)
+			for (let dx = -5; dx <= 5; dx++) {
+				if (dx * dx + dy * dy > 25 || !isInside(x + dx, y + dy)) continue;
+				const j = i + dy * columns + dx;
+				if (cells[j] === powder) {
+					if (life[j] === 0) put(j, powder, 1);
+					continue;
+				}
+				if (cells[j] === water) {
+					put(j, steam, 45);
+					continue;
+				}
+				if (cells[j] === air || cells[j] === glass || isFlammable(cells[j]))
+					put(j, random() < 0.3 ? spark : fire, 12 + random() * 20);
+			}
+	}
+	function conduct(i: number, x: number) {
+		// The leading edge lights adjacent metal. The dim tail blocks reflected pulses.
+		if (life[i] === 30) {
+			for (const delta of neighbors) {
+				if ((delta === -1 && x === 0) || (delta === 1 && x === columns - 1)) continue;
+				const j = i + delta,
+					n = cells[j];
+				if (n === metal && life[j] === 0) put(j, metal, 30);
+				if (n === powder && life[j] === 0) put(j, powder, 1);
+				if (n === oil) put(j, fire, 32);
+			}
+		}
+		life[i]--;
+	}
 	function react(i: number, x: number, m: number) {
 		for (const delta of neighbors) {
 			if ((delta === -1 && !x) || (delta === 1 && x === columns - 1)) continue;
 			const j = i + delta,
 				n = cells[j];
+			if (m === salt && (n === ice || n === snow)) {
+				put(j, water);
+				put(i, water);
+				return;
+			}
+			if (m === acid) {
+				if (n === water || n === salt) {
+					put(i, water);
+					return;
+				}
+				if ([rock, metal, wood, plant, flower, sand, powder].includes(n) && random() < 0.28) {
+					put(j, air);
+					life[i]--;
+					if (life[i] === 0) put(i, air);
+					return;
+				}
+			}
+			if (m === steam && (n === ice || n === snow)) {
+				put(i, water);
+				return;
+			}
+			if (m === snow && n === water) {
+				put(i, water);
+				return;
+			}
+			if (m === lava && n === sand) {
+				put(j, glass);
+				put(i, glass);
+				return;
+			}
+			if (m === spark && n === metal && life[j] === 0) put(j, metal, 30);
+			if (n === powder && [fire, lava, spark].includes(m) && life[j] === 0) put(j, powder, 1);
 			if (m === plant && n === water && random() < 0.55) {
 				put(j, air);
 				life[i] = 18;
@@ -139,13 +268,13 @@ export function garden(seed = 415, rows = height, columns = width, groundInset =
 				put(i, ice);
 				return;
 			}
-			if (m === fire || m === lava) {
+			if ([fire, lava, spark].includes(m)) {
 				if (n === water) {
 					put(j, steam, 50 + random() * 55);
 					put(i, m === lava ? rock : air);
 					return;
 				}
-				if (n === ice) {
+				if (n === ice || n === snow) {
 					put(j, water);
 					continue;
 				}
@@ -182,6 +311,7 @@ export function garden(seed = 415, rows = height, columns = width, groundInset =
 					m = cells[i];
 				if (
 					!m ||
+					m === glass ||
 					m === rock ||
 					m === wood ||
 					m === flower ||
@@ -190,6 +320,20 @@ export function garden(seed = 415, rows = height, columns = width, groundInset =
 					(m === plant && life[i] === 0)
 				)
 					continue;
+				if (m === cloud) {
+					if (y + 1 < rows && cells[i + columns] === air && random() < 0.035)
+						put(i + columns, water);
+					continue;
+				}
+				if (m === metal) {
+					if (life[i] > 0) conduct(i, x);
+					continue;
+				}
+				if (m === powder && life[i] === 1) {
+					burst(i, x);
+					continue;
+				}
+				if (m === snow && random() < 0.78) continue;
 				const dir = random() < 0.5 ? 1 : -1;
 				if (m === plant && life[i] > 8) {
 					if (!y || random() > 0.1) continue;
@@ -200,11 +344,11 @@ export function garden(seed = 415, rows = height, columns = width, groundInset =
 					}
 					continue;
 				}
-				if ([plant, fire, lava, water].includes(m)) {
+				if ([plant, fire, lava, water, steam, snow, salt, acid, spark].includes(m)) {
 					react(i, x, m);
 					if (m === plant || cells[i] !== m) continue;
 				}
-				if (m === fire || m === steam) {
+				if ([fire, steam, spark].includes(m)) {
 					if (y === 0 || life[i] <= 1) {
 						put(i, m === steam && y > 0 ? water : air);
 						continue;
@@ -212,16 +356,17 @@ export function garden(seed = 415, rows = height, columns = width, groundInset =
 					life[i]--;
 					if (m === fire && random() < 0.45) continue;
 				}
+				if (m === acid && random() < 0.23) continue;
 				if (m === lava && random() < 0.52) continue;
-				const isUp = m === fire || m === steam;
+				const isUp = [fire, steam, spark].includes(m);
 				const row = isUp ? -columns : columns;
-				const isLiquid = [water, oil, lava].includes(m);
+				const isLiquid = [water, oil, lava, acid].includes(m);
 				const canEnter = (j: number) =>
 					cells[j] === air ||
 					(!isUp &&
 						(cells[j] === steam ||
 							cells[j] === fire ||
-							(m === sand && (cells[j] === water || cells[j] === oil)) ||
+							([sand, powder, salt].includes(m) && (cells[j] === water || cells[j] === oil)) ||
 							(m === water && cells[j] === oil)));
 				let target = i;
 				const isLeft = x > 0,
@@ -262,6 +407,13 @@ export function garden(seed = 415, rows = height, columns = width, groundInset =
 				isEdge = cells[i - columns] !== m;
 			let c = palette[m];
 			let v = grain[i] + (isEdge ? 17 : 0);
+			if (m === metal) {
+				if (life[i] > 23) c = 0xff_eb_74;
+				else v += Math.sin((x + y) * 0.7) * 14;
+			}
+			if (m === glass) v += Math.cos((x + y) * 0.48) * 22;
+			if (m === acid || m === spark) v += Math.sin(tick * 0.36 + i) * 27;
+			if (m === cloud) v += Math.cos(x * 0.18 + y * 0.4) * 8;
 			if (m === rock) v += Math.sin(y * 0.65 + x * 0.13) * 7 - 20;
 			if (m === wood) v -= 18;
 			if (m === flower) v += Math.sin(x * 0.36 + y * 0.52) * 22;
@@ -276,7 +428,7 @@ export function garden(seed = 415, rows = height, columns = width, groundInset =
 			pixels[i * 4] = c >> 16;
 			pixels[i * 4 + 1] = (c >> 8) & 255;
 			pixels[i * 4 + 2] = c & 255;
-			pixels[i * 4 + 3] = 255;
+			pixels[i * 4 + 3] = m === glass && !isEdge ? 110 : 255;
 		}
 	}
 	reset();

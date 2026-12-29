@@ -70,3 +70,49 @@ test('full-screen corners and undo snapshots map to a resized grid', () => {
 	portrait.restore(landscape.save());
 	for (const x of [0, 149]) for (const y of [0, 329]) assert.equal(portrait.at(x, y), brushes.rock);
 });
+
+test('a metal pulse triggers a chain of powder and then cools down', () => {
+	const w = emptyGarden();
+	const y = height - 1;
+	for (let x = 10; x < 45; x++) w.paint(x, y, 0, 'metal');
+	for (let x = 45; x < 60; x++) w.paint(x, y, 0, 'powder');
+	w.paint(10, y, 0, 'spark');
+	for (let i = 0; i < 42; i++) w.step();
+	assert.equal(w.at(10, y), brushes.metal);
+	assert.equal(w.at(59, y), brushes.fire);
+	for (let i = 0; i < 45; i++) w.step();
+	assert.equal(w.save().life[y * width + 44], 0);
+});
+
+test('acid dissolves rock inside glass without escaping', () => {
+	const w = emptyGarden();
+	w.paint(10, 10, 4, 'glass');
+	w.paint(10, 10, 0, 'acid', true);
+	w.paint(10, 11, 0, 'rock', true);
+	for (let i = 0; i < 120; i++) w.step();
+	assert.equal(w.at(10, 11), brushes.acid);
+	assert.equal(w.at(10, 12), brushes.glass);
+});
+
+test('salt melts snow and ice, lava fuses sand, steam condenses on ice', () => {
+	for (const [a, b, expected] of [
+		['salt', 'snow', 'water'],
+		['salt', 'ice', 'water'],
+		['lava', 'sand', 'glass'],
+		['steam', 'ice', 'water'],
+	]) {
+		const w = emptyGarden();
+		w.paint(12, 80, 0, a);
+		w.paint(12, 79, 0, b);
+		w.step();
+		assert.equal(w.at(12, 80), brushes[expected]);
+	}
+});
+
+test('a cloud rains locally and survives the shower', () => {
+	const w = emptyGarden();
+	w.paint(10, 10, 2, 'cloud');
+	for (let i = 0; i < 90; i++) w.step();
+	assert.equal(w.at(10, 10), brushes.cloud);
+	assert.ok(w.save().cells.includes(brushes.water));
+});

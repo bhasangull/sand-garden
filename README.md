@@ -6,8 +6,11 @@ Draw a landscape that reacts to your touch. A falling-sand experiment built with
 
 ## Play
 
-Draw anywhere in the viewport. Use the chevron to collapse or reopen the floating palette.
+Draw anywhere in the viewport. The collapsible palette at the top right remembers your last selection in Nature and Workshop. Choose from 18 materials or use the eraser.
 
+- Draw clouds to rain on sprouts, then add snow and melt it with salt.
+- Run a spark along a metal line to ignite powder in the simulation.
+- Mix sand with lava to form glass. It can hold acid, but a blast can shatter it.
 - Pour sand through the pond or draw walls to redirect the flow.
 - Place sprouts and switch on rain. Drop lava into water to make stone and steam.
 - Freeze a pond with ice or ignite wood and oil. The fire can spread to the tree.
