@@ -28,16 +28,16 @@ const shade = (c: number, n: number) => {
 	return (clip(c >> 16) << 16) | (clip((c >> 8) & 255) << 8) | clip(c & 255);
 };
 const palette = colors.map((c) => rgb(c));
-const neighbors = [-width, 1, width, -1];
-const index = (x: number, y: number) => y * width + x;
-
 function isFlammable(m: number) {
 	return [wood, plant, flower, oil].includes(m);
 }
-export function garden(seed = 415, rows = height) {
-	const offsetY = rows - height;
-	const size = width * rows;
-	const isInside = (x: number, y: number) => x >= 0 && y >= 0 && x < width && y < rows;
+export function garden(seed = 415, rows = height, columns = width, groundInset = 0) {
+	const neighbors = [-columns, 1, columns, -1];
+	const index = (x: number, y: number) => y * columns + x;
+
+	const offsetY = Math.max(-30, rows - height - groundInset);
+	const size = columns * rows;
+	const isInside = (x: number, y: number) => x >= 0 && y >= 0 && x < columns && y < rows;
 	const cells = new Uint8Array(size),
 		life = new Uint8Array(size);
 	let tick = 0,
@@ -99,13 +99,14 @@ export function garden(seed = 415, rows = height) {
 		tick = 0;
 		state = seed;
 		if (isEmpty) return;
-		for (let x = 0; x < width; x++) {
+		for (let x = 0; x < columns; x++) {
+			const u = (x * width) / columns;
 			const floor = Math.floor(
 				offsetY +
 					132 +
 					4 * Math.sin(x * 0.1) -
-					Math.max(0, 87 - x) * 0.61 -
-					Math.max(0, x - 175) * 0.48 +
+					Math.max(0, 87 - u) * 0.61 -
+					Math.max(0, u - 175) * 0.48 +
 					random() * 2,
 			);
 			for (let y = floor; y < rows; y++)
@@ -114,15 +115,19 @@ export function garden(seed = 415, rows = height) {
 			if (floor < offsetY + 112)
 				for (let j = 1; j < random() * 6; j++) put(index(x, floor - j), plant);
 		}
-		branch(54, offsetY + 116, 24, -1.45, 4);
-		for (let x = 178; x < 236; x++) {
-			for (let y = offsetY + 92 + Math.abs(x - 211); y < rows && cells[index(x, y)] === air; y++)
+		branch(Math.round(columns * 0.225), offsetY + 116, Math.min(24, columns * 0.1), -1.45, 4);
+		for (let x = Math.ceil((columns * 178) / width); x < (columns * 236) / width; x++) {
+			for (
+				let y = offsetY + 92 + Math.abs(x - Math.round((columns * 211) / width));
+				y < rows && cells[index(x, y)] === air;
+				y++
+			)
 				put(index(x, y), sand);
 		}
 	}
 	function react(i: number, x: number, m: number) {
 		for (const delta of neighbors) {
-			if ((delta === -1 && !x) || (delta === 1 && x === width - 1)) continue;
+			if ((delta === -1 && !x) || (delta === 1 && x === columns - 1)) continue;
 			const j = i + delta,
 				n = cells[j];
 			if (m === plant && n === water && random() < 0.55) {
@@ -151,7 +156,7 @@ export function garden(seed = 415, rows = height) {
 	function spreadWater(target: number, dx: number, x: number, y: number) {
 		for (let offset = 2; offset <= 4; offset++) {
 			if (
-				cells[target + width] === air ||
+				cells[target + columns] === air ||
 				!isInside(x + dx * offset, y) ||
 				cells[target + dx] !== air
 			)
@@ -166,13 +171,13 @@ export function garden(seed = 415, rows = height) {
 		tick++;
 		moved.fill(0);
 		if (isRaining) {
-			const x = Math.floor(random() * width);
+			const x = Math.floor(random() * columns);
 			if (cells[x] === air) put(x, water);
 		}
 		for (let y = rows - 1; y >= 0; y--) {
 			const isReverse = random() < 0.5;
-			for (let k = 0; k < width; k++) {
-				const x = isReverse ? width - 1 - k : k,
+			for (let k = 0; k < columns; k++) {
+				const x = isReverse ? columns - 1 - k : k,
 					i = index(x, y),
 					m = cells[i];
 				if (
@@ -188,7 +193,7 @@ export function garden(seed = 415, rows = height) {
 				const dir = random() < 0.5 ? 1 : -1;
 				if (m === plant && life[i] > 8) {
 					if (!y || random() > 0.1) continue;
-					const bud = i - width + (isInside(x + dir, y - 1) ? dir : 0);
+					const bud = i - columns + (isInside(x + dir, y - 1) ? dir : 0);
 					if (cells[bud] === air) {
 						put(bud, life[i] === 9 ? flower : plant, life[i] - 1);
 						life[i] = 0;
@@ -209,7 +214,7 @@ export function garden(seed = 415, rows = height) {
 				}
 				if (m === lava && random() < 0.52) continue;
 				const isUp = m === fire || m === steam;
-				const row = isUp ? -width : width;
+				const row = isUp ? -columns : columns;
 				const isLiquid = [water, oil, lava].includes(m);
 				const canEnter = (j: number) =>
 					cells[j] === air ||
@@ -220,7 +225,7 @@ export function garden(seed = 415, rows = height) {
 							(m === water && cells[j] === oil)));
 				let target = i;
 				const isLeft = x > 0,
-					isRight = x < width - 1;
+					isRight = x < columns - 1;
 				const canGoForward = dir > 0 ? isRight : isLeft,
 					canGoBack = dir > 0 ? isLeft : isRight;
 				if (isUp && canGoForward && canEnter(i + row + dir) && random() < 0.55)
@@ -252,9 +257,9 @@ export function garden(seed = 415, rows = height) {
 				pixels[i * 4 + 3] = 0;
 				continue;
 			}
-			const x = i % width,
-				y = Math.floor(i / width),
-				isEdge = cells[i - width] !== m;
+			const x = i % columns,
+				y = Math.floor(i / columns),
+				isEdge = cells[i - columns] !== m;
 			let c = palette[m];
 			let v = grain[i] + (isEdge ? 17 : 0);
 			if (m === rock) v += Math.sin(y * 0.65 + x * 0.13) * 7 - 20;
@@ -262,7 +267,7 @@ export function garden(seed = 415, rows = height) {
 			if (m === flower) v += Math.sin(x * 0.36 + y * 0.52) * 22;
 			if (m === water) {
 				c = isEdge ? 0x99_e6_ef : 0x30_63_9c;
-				if (isEdge && cells[i + width] === air) c = 0x91_c4_ef;
+				if (isEdge && cells[i + columns] === air) c = 0x91_c4_ef;
 				v = grain[i] * 0.22 + Math.sin(y * 4 + x * 0.12 + tick * 0.06) * 6;
 			} else if (m === lava || m === fire)
 				c = Math.sin(tick * 0.4 + i * 13) > 0.35 ? 0xff_bd_46 : palette[m];
@@ -281,10 +286,36 @@ export function garden(seed = 415, rows = height) {
 		render,
 		reset,
 		at: (x: number, y: number) => cells[index(x, y)],
-		save: () => ({ cells: new Uint8Array(cells), life: new Uint8Array(life), tick, state }),
-		restore: (s: { cells: Uint8Array; life: Uint8Array; tick: number; state: number }) => {
-			cells.set(s.cells);
-			life.set(s.life);
+		save: () => ({
+			columns,
+			rows,
+			cells: new Uint8Array(cells),
+			life: new Uint8Array(life),
+			tick,
+			state,
+		}),
+		restore: (s: {
+			columns: number;
+			rows: number;
+			cells: Uint8Array;
+			life: Uint8Array;
+			tick: number;
+			state: number;
+		}) => {
+			// Remap saved edits and undo snapshots when the viewport changes shape.
+			if (s.columns === columns && s.rows === rows) {
+				cells.set(s.cells);
+				life.set(s.life);
+			} else {
+				for (let y = 0; y < rows; y++) {
+					const sourceRow = Math.floor((y * s.rows) / rows) * s.columns;
+					for (let x = 0; x < columns; x++) {
+						const src = sourceRow + Math.floor((x * s.columns) / columns);
+						cells[index(x, y)] = s.cells[src];
+						life[index(x, y)] = s.life[src];
+					}
+				}
+			}
 			tick = s.tick;
 			state = s.state;
 		},

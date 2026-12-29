@@ -61,3 +61,12 @@ test('clearing the taller mobile garden leaves every row transparent', () => {
 	world.render(pixels);
 	assert.ok(pixels.every((value, i) => i % 4 !== 3 || value === 0));
 });
+
+test('full-screen corners and undo snapshots map to a resized grid', () => {
+	const landscape = garden(415, 180, 320);
+	landscape.reset(true);
+	for (const x of [0, 319]) for (const y of [0, 179]) landscape.paint(x, y, 4, 'rock');
+	const portrait = garden(415, 330, 150);
+	portrait.restore(landscape.save());
+	for (const x of [0, 149]) for (const y of [0, 329]) assert.equal(portrait.at(x, y), brushes.rock);
+});
