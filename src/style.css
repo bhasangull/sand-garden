@@ -15,7 +15,8 @@ body {
 }
 main {
   position: relative;
-  width: min(94%, 640px);
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr);
   min-height: 100svh;
   margin-inline: auto;
   display: grid;

@@ -51,7 +51,7 @@
 		if (name === 'download') {
 			const copy = document.createElement('canvas');
 			copy.width = width * 5;
-			copy.height = height * 5;
+			copy.height = canvas.height * 5;
 			const ctx = copy.getContext('2d')!;
 			ctx.imageSmoothingEnabled = false;
 			ctx.drawImage(canvas, 0, 0, copy.width, copy.height);
@@ -82,7 +82,7 @@
 		if (autoplay) return;
 		const box = canvas.getBoundingClientRect();
 		const x = Math.floor(((e.clientX - box.left) * width) / box.width),
-			y = Math.floor(((e.clientY - box.top) * height) / box.height);
+			y = Math.floor(((e.clientY - box.top) * canvas.height) / box.height);
 		if (ring && e.pointerType === 'mouse') {
 			ring.style.transform =
 				'translate(' +
@@ -118,10 +118,12 @@
 		}
 	}
 	onMount(() => {
-		world = garden();
+		// Choose the grid once to keep edits intact during rotation and resize.
+		if (!autoplay && canvas.clientWidth < 550) canvas.height = 210;
+		world = garden(undefined, canvas.height);
 		paused = prefersReducedMotion.current;
-		const ctx = canvas.getContext('2d', { alpha: false })!;
-		const image = ctx.createImageData(width, height);
+		const ctx = canvas.getContext('2d')!;
+		const image = ctx.createImageData(width, canvas.height);
 		draw = () => {
 			world.render(image.data);
 			ctx.putImageData(image, 0, 0);
@@ -256,6 +258,10 @@
 		}
 	}
 
+	.garden:not(.preview) {
+		width: min(880px, calc(100vw - 40px), max(640px, 105svh));
+		justify-self: center;
+	}
 	.garden {
 		container-type: inline-size;
 		user-select: none;

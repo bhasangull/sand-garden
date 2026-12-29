@@ -1,6 +1,6 @@
 export const width = 240,
 	height = 150;
-const size = width * height;
+
 const [air, sand, water, rock, plant, wood, fire, lava, ice, steam, flower, oil] = Array.from(
 	{ length: 12 },
 	(_, i) => i,
@@ -30,17 +30,19 @@ const shade = (c: number, n: number) => {
 const palette = colors.map((c) => rgb(c));
 const neighbors = [-width, 1, width, -1];
 const index = (x: number, y: number) => y * width + x;
-const isInside = (x: number, y: number) => x >= 0 && y >= 0 && x < width && y < height;
+
 function isFlammable(m: number) {
 	return [wood, plant, flower, oil].includes(m);
 }
-export function garden(seed = 415) {
+export function garden(seed = 415, rows = height) {
+	const offsetY = rows - height;
+	const size = width * rows;
+	const isInside = (x: number, y: number) => x >= 0 && y >= 0 && x < width && y < rows;
 	const cells = new Uint8Array(size),
 		life = new Uint8Array(size);
 	let tick = 0,
 		state = seed;
-	const sky = new Uint32Array(size),
-		grain = new Int8Array(size),
+	const grain = new Int8Array(size),
 		moved = new Uint8Array(size);
 	const random = () => {
 		state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0;
@@ -51,30 +53,7 @@ export function garden(seed = 415) {
 		life[i] = duration;
 		moved[i] = 1;
 	};
-	// A permanent sky behind the editable foreground.
-	for (let y = 0; y < height; y++)
-		for (let x = 0; x < width; x++) {
-			const i = index(x, y),
-				t = Math.min(1, y / 100),
-				d = Math.hypot(x - 158, y - 46);
-			grain[i] = random() * 32 - 16;
-			let c = ((32 + 190 * t * t) << 16) | ((28 + 89 * t) << 8) | (64 + 74 * t);
-			c = shade(c, Math.max(0, 48 - d) * 1.45);
-			if (random() < 0.004 && y < 60) c = 0xff_e6_ca;
-			if (d < 15) c = 0xff_e3_aa;
-			for (let j = 0; j < 3; j++) {
-				const a = x + 51 * j;
-				const ridge =
-					69 +
-					j * 13 +
-					9 * Math.sin(a * 0.046) +
-					5 * Math.cos(a * 0.098) +
-					2 * Math.sin(a * 0.31) +
-					grain[i] / 14;
-				if (y > ridge) c = [0x96_61_82, 0x60_4d_79, 0x39_37_5c][j];
-			}
-			sky[i] = c;
-		}
+	for (let i = 0; i < size; i++) grain[i] = random() * 32 - 16;
 	function paint(x: number, y: number, r: number, name: Brush, canReplace = false) {
 		const m = brushes[name];
 		for (let dy = -r; dy <= r; dy++)
@@ -122,20 +101,22 @@ export function garden(seed = 415) {
 		if (isEmpty) return;
 		for (let x = 0; x < width; x++) {
 			const floor = Math.floor(
-				132 +
+				offsetY +
+					132 +
 					4 * Math.sin(x * 0.1) -
 					Math.max(0, 87 - x) * 0.61 -
 					Math.max(0, x - 175) * 0.48 +
 					random() * 2,
 			);
-			for (let y = floor; y < height; y++)
+			for (let y = floor; y < rows; y++)
 				put(index(x, y), y - floor < 3 ? plant : y - floor < 9 ? wood : rock);
-			for (let y = 116; y < floor; y++) put(index(x, y), water);
-			if (floor < 112) for (let j = 1; j < random() * 6; j++) put(index(x, floor - j), plant);
+			for (let y = offsetY + 116; y < floor; y++) put(index(x, y), water);
+			if (floor < offsetY + 112)
+				for (let j = 1; j < random() * 6; j++) put(index(x, floor - j), plant);
 		}
-		branch(54, 116, 24, -1.45, 4);
+		branch(54, offsetY + 116, 24, -1.45, 4);
 		for (let x = 178; x < 236; x++) {
-			for (let y = 92 + Math.abs(x - 211); y < height && cells[index(x, y)] === air; y++)
+			for (let y = offsetY + 92 + Math.abs(x - 211); y < rows && cells[index(x, y)] === air; y++)
 				put(index(x, y), sand);
 		}
 	}
@@ -188,7 +169,7 @@ export function garden(seed = 415) {
 			const x = Math.floor(random() * width);
 			if (cells[x] === air) put(x, water);
 		}
-		for (let y = height - 1; y >= 0; y--) {
+		for (let y = rows - 1; y >= 0; y--) {
 			const isReverse = random() < 0.5;
 			for (let k = 0; k < width; k++) {
 				const x = isReverse ? width - 1 - k : k,
@@ -266,34 +247,27 @@ export function garden(seed = 415) {
 	}
 	function render(pixels: Uint8ClampedArray) {
 		for (let i = 0; i < size; i++) {
-			const m = cells[i],
-				x = i % width,
+			const m = cells[i];
+			if (m === air) {
+				pixels[i * 4 + 3] = 0;
+				continue;
+			}
+			const x = i % width,
 				y = Math.floor(i / width),
 				isEdge = cells[i - width] !== m;
-			let c = sky[i];
-			if (!m && c === 0xff_e6_ca) c = shade(c, Math.sin(tick * 0.045 + i) * 44 - 44);
-			if (!m && cells[i + width] === water && cells[i + width * 2] === air) c = shade(c, 50);
-			if (!m && [fire, lava].includes(cells[i + width])) c = 0xff_9c_47;
-			if (m) {
-				let v = grain[i] + (isEdge ? 17 : 0);
-				if (m === rock) v += Math.sin(y * 0.65 + x * 0.13) * 7 - 20;
-				if (m === wood) v -= 18;
-				if (m === flower) v += Math.sin(x * 0.36 + y * 0.52) * 22;
-				if (m === water) {
-					c = isEdge ? 0x99_e6_ef : 0x30_63_9c;
-					if (isEdge && cells[i + width] === air) c = 0x91_c4_ef;
-					v = grain[i] * 0.22 + Math.sin(y * 4 + x * 0.12 + tick * 0.06) * 6;
-					if (
-						y > 92 &&
-						Math.abs(x - 158 + Math.sin(y * 4 + tick * 0.07) * 7) < 13 &&
-						Math.sin(y * 5 + tick * 0.06) > 0.35
-					)
-						c = 0xd7_94_ad;
-				} else if (m === lava || m === fire)
-					c = Math.sin(tick * 0.4 + i * 13) > 0.35 ? 0xff_bd_46 : palette[m];
-				else c = palette[m];
-				c = shade(c, v);
-			}
+			let c = palette[m];
+			let v = grain[i] + (isEdge ? 17 : 0);
+			if (m === rock) v += Math.sin(y * 0.65 + x * 0.13) * 7 - 20;
+			if (m === wood) v -= 18;
+			if (m === flower) v += Math.sin(x * 0.36 + y * 0.52) * 22;
+			if (m === water) {
+				c = isEdge ? 0x99_e6_ef : 0x30_63_9c;
+				if (isEdge && cells[i + width] === air) c = 0x91_c4_ef;
+				v = grain[i] * 0.22 + Math.sin(y * 4 + x * 0.12 + tick * 0.06) * 6;
+			} else if (m === lava || m === fire)
+				c = Math.sin(tick * 0.4 + i * 13) > 0.35 ? 0xff_bd_46 : palette[m];
+
+			c = shade(c, v);
 			pixels[i * 4] = c >> 16;
 			pixels[i * 4 + 1] = (c >> 8) & 255;
 			pixels[i * 4 + 2] = c & 255;

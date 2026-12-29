@@ -49,3 +49,15 @@ test('undo restores both the garden and its random sequence', () => {
 	world.reset();
 	assert.deepEqual(world.save(), start);
 });
+
+test('clearing the taller mobile garden leaves every row transparent', () => {
+	const rows = 210;
+	const world = garden(415, rows);
+	const pixels = new Uint8ClampedArray(width * rows * 4);
+	world.render(pixels);
+	assert.equal(pixels[3], 0);
+	assert.equal(pixels.at(-1), 255);
+	world.reset(true);
+	world.render(pixels);
+	assert.ok(pixels.every((value, i) => i % 4 !== 3 || value === 0));
+});

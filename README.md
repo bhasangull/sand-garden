@@ -2,14 +2,14 @@
 
 Draw a landscape that reacts to your touch. A falling-sand experiment built with Svelte and Canvas.
 
-![A flowering tree above a moonlit pond](public/lab-media/sand-garden.png)
+![A flowering tree above a pond](public/lab-media/sand-garden.png)
 
 ## Play
 
 - Pour sand through the pond or draw walls to redirect the flow.
 - Place sprouts and switch on rain. Drop lava into water to make stone and steam.
 - Freeze a pond with ice or ignite wood and oil. The fire can spread to the tree.
-- Pause to draw, undo up to 24 edits, clear the foreground or restore the garden. Export a 1200 × 750 PNG.
+- Pause to draw, undo up to 24 edits, clear the foreground or restore the garden. Export a transparent PNG at 5× resolution.
 
 ## Run
 
@@ -27,4 +27,4 @@ Append `?lang=tr` for Turkish. Use `npm run build` for a production build.
 
 [Simulation](src/components/lab/sand-garden.ts) · [Controls and renderer loop](src/components/lab/SandGarden.svelte)
 
-The 240 × 150 grid tracks material and lifetime in typed arrays. Each tick visits rows from bottom to top, varies the horizontal scan direction and marks swaps. Undo captures the random generator state alongside the grid. Heat reactions are local rules, without a continuous temperature or pressure field.
+The 240 × 150 grid (240 × 210 on narrow screens) tracks material and lifetime in typed arrays. Each tick visits rows from bottom to top, varies the horizontal scan direction and marks swaps. Undo captures the random generator state alongside the grid. Heat reactions are local rules, without a continuous temperature or pressure field.
