@@ -1,0 +1,24 @@
+@import "tailwindcss";
+@theme inline {
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-surface: #302e2e;
+}
+body {
+  color-scheme: dark;
+  --border: #4a4747;
+  --bg: #1d1c1c;
+  --fg: #f6f5f4;
+  --muted: #aaa6a3;
+  background: var(--bg);
+  color: var(--fg);
+}
+main {
+  position: relative;
+  width: min(94%, 640px);
+  min-height: 100svh;
+  margin-inline: auto;
+  display: grid;
+  align-content: center;
+}
+button:enabled, [role="button"] { cursor: pointer; }

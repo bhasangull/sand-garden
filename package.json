@@ -1,0 +1,17 @@
+{
+  "name": "sand-garden",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test": "node --experimental-strip-types --test tests/sand-garden.test.mjs"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^6.2.4",
+    "@tailwindcss/vite": "^4.3.3",
+    "svelte": "5.57.2",
+    "tailwindcss": "^4.3.3",
+    "vite": "^7.3.0"
+  }
+}
