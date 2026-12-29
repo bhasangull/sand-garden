@@ -1,4 +1,4 @@
-# Sand Garden · Kum Bahçesi
+# Elements · Elementler
 
 Draw a landscape that reacts to your touch. A falling-sand experiment built with Svelte and Canvas.
 

@@ -46,11 +46,11 @@ export const labels = {
     "lab.garden.pause": "Duraklat",
     "lab.garden.play": "Devam et",
     "lab.garden.undo": "Geri al",
-    "lab.garden.reset": "Bahçeyi yenile",
+    "lab.garden.reset": "Sahneyi yenile",
     "lab.garden.clear": "Temizle",
     "lab.garden.download": "PNG indir",
     "lab.garden.rain": "Yağmur",
-    "lab.garden.canvas": "Kum bahçesi çizim alanı"
+    "lab.garden.canvas": "Elementler çizim alanı"
   },
   "en": {
     "lab.garden.nature": "Nature",
@@ -98,11 +98,11 @@ export const labels = {
     "lab.garden.pause": "Pause",
     "lab.garden.play": "Resume",
     "lab.garden.undo": "Undo",
-    "lab.garden.reset": "Restore garden",
+    "lab.garden.reset": "Restore scene",
     "lab.garden.clear": "Clear",
     "lab.garden.download": "Download PNG",
     "lab.garden.rain": "Rain",
-    "lab.garden.canvas": "Sand garden drawing area"
+    "lab.garden.canvas": "Elements drawing area"
   }
 };
 export const useTranslations = (lang: Lang) => (key: keyof typeof labels.en) => labels[lang][key];

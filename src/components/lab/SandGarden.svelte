@@ -81,7 +81,7 @@
 			ctx.drawImage(canvas, 0, 0, copy.width, copy.height);
 			const a = document.createElement('a');
 			a.href = copy.toDataURL();
-			a.download = 'sand-garden.png';
+			a.download = locale === 'tr' ? 'elementler.png' : 'elements.png';
 			a.click();
 			return;
 		}
