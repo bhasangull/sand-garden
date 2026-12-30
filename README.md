@@ -33,3 +33,7 @@ Append `?lang=tr` for Turkish. Use `npm run build` for a production build.
 [Simulation](src/components/lab/sand-garden.ts) · [Controls and renderer loop](src/components/lab/SandGarden.svelte)
 
 The viewport-sized grid tracks material and lifetime in typed arrays. Each tick visits rows from bottom to top, varies the horizontal scan direction and marks swaps. Undo captures the random generator state alongside the grid. Heat reactions are local rules, without a continuous temperature or pressure field.
+
+## License
+
+Original code © 2026 Barbaros Hasan Gül · [MIT](LICENSE).
